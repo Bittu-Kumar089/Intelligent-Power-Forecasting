@@ -1,0 +1,23 @@
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  background: #0b1220;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  font-family: Inter, Arial, Helvetica, sans-serif;
+  background: #0b1220;
+  color: #e8eef8;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+}

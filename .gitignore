@@ -16,3 +16,9 @@ frontend/dist/
 
 # IDE
 .vscode/
+
+.venv-ml/
+
+.venv-ml/
+.ipynb_checkpoints/
+
