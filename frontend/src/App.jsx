@@ -185,8 +185,10 @@ function App() {
           <div className="brand">
             <BrandMark />
             <div className="brand-copy">
-              <span className="brand-title">Dhanbad Grid</span>
-              <span className="brand-sub">Power demand forecast</span>
+              <span className="brand-title">
+                Intelligent Power Demand Forecasting System
+              </span>
+              <span className="brand-sub">Dhanbad, Jharkhand</span>
             </div>
           </div>
 
