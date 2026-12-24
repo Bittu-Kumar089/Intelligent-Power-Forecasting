@@ -130,7 +130,12 @@ export default function ForecastChart({ rows, summary }) {
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart
               data={rows}
-              margin={{ top: 14, right: showTemp ? 12 : 10, left: -8, bottom: 4 }}
+              margin={{
+                top: 14,
+                right: effectiveView === "compare" ? 12 : 24,
+                left: -4,
+                bottom: 4,
+              }}
             >
               <defs>
                 <linearGradient id="loadFill" x1="0" y1="0" x2="0" y2="1">
