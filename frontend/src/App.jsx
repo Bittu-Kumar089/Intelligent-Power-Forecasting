@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, Download, RefreshCw, Info } from "lucide-react";
+import { AlertCircle, Download, RefreshCw } from "lucide-react";
 import { getForecast, getHealth } from "./services/api";
 import ForecastChart from "./components/ForecastChart";
 import IntervalTable from "./components/IntervalTable";
@@ -407,16 +407,6 @@ function App() {
                     </div>
                   </dl>
                 </section>
-
-                <div className="disclaimer-note">
-                  <Info size={15} aria-hidden="true" />
-                  <p>
-                    <strong>Experimental output.</strong> Historical demand data
-                    in this project is from 2017 and demand units aren’t
-                    specified in the source file, so treat these numbers as a
-                    prototype rather than live utility dispatch figures.
-                  </p>
-                </div>
               </aside>
             </div>
 

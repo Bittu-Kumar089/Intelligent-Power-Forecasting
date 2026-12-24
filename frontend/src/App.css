@@ -578,30 +578,6 @@
   text-align: right;
 }
 
-.disclaimer-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  padding: 12px 14px;
-  background: var(--copper-soft);
-  border: 1px solid var(--copper-border);
-  border-left: 3px solid var(--copper);
-  border-radius: var(--radius-sm);
-  color: #6b3c0e;
-  font-size: 12.2px;
-  line-height: 1.5;
-}
-
-.disclaimer-note svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-  color: var(--copper);
-}
-
-.disclaimer-note p {
-  margin: 0;
-}
-
 /* Table panel */
 .table-head {
   align-items: center;
