@@ -157,13 +157,20 @@ function App() {
 
   const handleExport = () => exportRowsToCSV(rows);
 
+  const swingRatio =
+    summary.minRow && summary.maxRow && summary.minRow.demand > 0
+      ? (summary.maxRow.demand / summary.minRow.demand).toFixed(1)
+      : null;
+
   const digestSentence =
     summary.count > 0 && summary.maxRow && summary.minRow
-      ? `Demand is projected between ${formatDemand(
+      ? `Demand is expected to range from ${formatDemand(
           summary.minRow.demand
-        )} and ${formatDemand(summary.maxRow.demand)}, peaking around ${
-          summary.maxRow.timeLabel
-        } and dipping near ${summary.minRow.timeLabel}.${
+        )} around ${summary.minRow.timeLabel} up to ${formatDemand(
+          summary.maxRow.demand
+        )} near ${summary.maxRow.timeLabel}${
+          swingRatio ? ` (about ${swingRatio}× the low)` : ""
+        }.${
           summary.avgTemp !== null
             ? ` Temperatures average ${formatDecimal(
                 summary.avgTemp
@@ -171,9 +178,16 @@ function App() {
             : ""
         }${
           summary.avgHumidity !== null
-            ? ` with about ${formatDecimal(summary.avgHumidity, 0)}% humidity.`
+            ? ` with roughly ${formatDecimal(
+                summary.avgHumidity,
+                0
+              )}% humidity.`
             : summary.avgTemp !== null
             ? "."
+            : ""
+        }${
+          summary.hasHoliday
+            ? " This window includes a Jharkhand holiday date, which the model factors in."
             : ""
         }`
       : "Waiting for forecast data to summarize the next 24 hours.";
@@ -186,9 +200,11 @@ function App() {
             <BrandMark />
             <div className="brand-copy">
               <span className="brand-title">
-                Intelligent Power Demand Forecasting System
+                Intelligent Power Demand Forecasting Platform
               </span>
-              <span className="brand-sub">Dhanbad, Jharkhand</span>
+              <span className="brand-sub">
+                Dhanbad, Jharkhand · 24-hour load outlook
+              </span>
             </div>
           </div>
 
@@ -200,7 +216,7 @@ function App() {
               {loading && !lastUpdated
                 ? "Checking API"
                 : apiOnline
-                ? "API connected"
+                ? "Live API"
                 : "Offline"}
             </span>
 
@@ -230,10 +246,10 @@ function App() {
       <main className="page">
         <section className="masthead">
           <div className="masthead-copy">
-            <h1>Next 24 hours</h1>
+            <h1>Next 24 hours in Dhanbad</h1>
             <p className="masthead-sub">
-              15-minute electricity demand outlook for Dhanbad, Jharkhand,
-              paired with live Open-Meteo weather readings.
+              A 15-minute electricity demand outlook built with historical load
+              patterns, Jharkhand holiday dates, and live Open-Meteo weather.
             </p>
           </div>
 
@@ -281,12 +297,12 @@ function App() {
                   {formatDemand(summary.average)}
                 </span>
                 <span className="summary-note">
-                  Across {summary.count} intervals
+                  Across {summary.count} readings
                 </span>
               </div>
 
               <div className="summary-cell">
-                <span className="summary-label">Peak load</span>
+                <span className="summary-label">Expected peak</span>
                 <span className="summary-value mono accent-copper">
                   {formatDemand(summary.maxRow?.demand ?? 0)}
                 </span>
@@ -298,7 +314,7 @@ function App() {
               </div>
 
               <div className="summary-cell">
-                <span className="summary-label">Lowest load</span>
+                <span className="summary-label">Lowest point</span>
                 <span className="summary-value mono">
                   {formatDemand(summary.minRow?.demand ?? 0)}
                 </span>
@@ -310,7 +326,7 @@ function App() {
               </div>
 
               <div className="summary-cell">
-                <span className="summary-label">Current weather</span>
+                <span className="summary-label">Outside right now</span>
                 <span className="summary-value mono">
                   {currentWeather
                     ? `${formatDecimal(currentWeather.Temperature)}°C`
@@ -318,11 +334,12 @@ function App() {
                 </span>
                 <span className="summary-note">
                   {currentWeather
-                    ? `Humidity ${formatDecimal(
-                        currentWeather.Humidity
-                      )}% · Wind ${formatDecimal(
+                    ? `${formatDecimal(
+                        currentWeather.Humidity,
+                        0
+                      )}% humidity · ${formatDecimal(
                         currentWeather.WindSpeed
-                      )} km/h`
+                      )} km/h wind`
                     : "Weather unavailable"}
                 </span>
               </div>
@@ -427,7 +444,10 @@ function App() {
 
       <footer className="footer">
         <div className="footer-inner">
-          <span>Built by Bittu Kumar · Dhanbad, Jharkhand</span>
+          <span>
+            Built by Bittu Kumar in Dhanbad, Jharkhand — an experimental ML
+            forecasting project.
+          </span>
           <div className="footer-links">
             <a
               href="https://github.com/Bittu-Kumar089/Intelligent-Power-Forecasting"

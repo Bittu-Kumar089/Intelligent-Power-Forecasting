@@ -71,8 +71,8 @@ input {
 
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid var(--pine);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(27, 77, 62, 0.22);
 }
 
 a {
