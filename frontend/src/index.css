@@ -1,23 +1,97 @@
+:root {
+  --bg: #f6f4ef;
+  --surface: #ffffff;
+  --surface-muted: #efece4;
+  --surface-hover: #faf9f6;
 
-* {
+  --border: #e2ddd3;
+  --border-strong: #cfc9bc;
+
+  --ink: #1f221d;
+  --ink-secondary: #52564e;
+  --ink-muted: #767a71;
+
+  --pine: #1b4d3e;
+  --pine-hover: #153d31;
+  --pine-soft: #e7f0ec;
+  --pine-line: #b8d1c7;
+
+  --copper: #b45309;
+  --copper-soft: #fbf0e4;
+  --copper-border: #ead2b5;
+
+  --ok: #256b4c;
+  --ok-soft: #e6f2ec;
+  --err: #a4262c;
+  --err-soft: #fbecec;
+  --err-border: #e8c2c4;
+
+  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas,
+    monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+}
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
 html {
   min-width: 320px;
-  background: #0b1220;
+  background-color: var(--bg);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  font-family: Inter, Arial, Helvetica, sans-serif;
-  background: #0b1220;
-  color: #e8eef8;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  background-color: var(--bg);
+  color: var(--ink);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-button {
+button,
+input {
   font: inherit;
+  color: inherit;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 2px;
+}
+
+a {
+  color: var(--pine);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }

@@ -1,29 +1,73 @@
-
-import { useEffect, useState } from "react";
-
-import {
-  Activity,
-  Zap,
-  CloudSun,
-  TrendingUp,
-  RefreshCw,
-  AlertCircle,
-  CheckCircle2,
-  Download,
-} from "lucide-react";
-
-import {
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-} from "recharts";
-
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertCircle, Download, RefreshCw, Info } from "lucide-react";
 import { getForecast, getHealth } from "./services/api";
+import ForecastChart from "./components/ForecastChart";
+import IntervalTable from "./components/IntervalTable";
+import {
+  buildForecastRows,
+  computeSummary,
+  exportRowsToCSV,
+  formatDecimal,
+  formatDemand,
+  formatUpdatedTime,
+} from "./utils/format";
 import "./App.css";
+
+function BrandMark() {
+  return (
+    <svg
+      width="28"
+      height="28"
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
+      className="brand-mark"
+    >
+      <rect width="32" height="32" rx="7" fill="#1b4d3e" />
+      <path
+        d="M6.5 19.5h4.2l2.3-7.5 3.6 10.5 2.6-6.2 1.8 3.2h4.5"
+        stroke="#f6f4ef"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="16.6" cy="22.5" r="1.4" fill="#e6a868" />
+    </svg>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="skeleton-wrap" aria-live="polite" aria-busy="true">
+      <div className="loading-note">
+        <RefreshCw size={15} className="spin" aria-hidden="true" />
+        Fetching Dhanbad weather and running the 24-hour forecast…
+      </div>
+
+      <div className="summary-strip skeleton-strip">
+        {[0, 1, 2, 3].map((slot) => (
+          <div key={slot} className="summary-cell">
+            <div className="skel skel-sm" />
+            <div className="skel skel-lg" />
+            <div className="skel skel-md" />
+          </div>
+        ))}
+      </div>
+
+      <div className="content-grid">
+        <div className="panel skel-panel-chart">
+          <div className="skel skel-md" />
+          <div className="skel skel-chart" />
+        </div>
+        <div className="panel skel-panel-side">
+          <div className="skel skel-md" />
+          <div className="skel skel-block" />
+          <div className="skel skel-block" />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function App() {
   const [forecast, setForecast] = useState([]);
@@ -31,410 +75,372 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [apiOnline, setApiOnline] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState("");
+  const [lastUpdated, setLastUpdated] = useState(null);
 
-  const loadDashboard = async () => {
+  const fetchDashboard = useCallback(async () => {
+    await getHealth();
+    const data = await getForecast();
+    return {
+      forecast: data.forecast || [],
+      weather: data.weather || [],
+      updatedAt: new Date(),
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    fetchDashboard()
+      .then((result) => {
+        if (!active) return;
+        setApiOnline(true);
+        setForecast(result.forecast);
+        setWeather(result.weather);
+        setLastUpdated(result.updatedAt);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setApiOnline(false);
+        setError(
+          err.response?.data?.detail ||
+            err.message ||
+            "Could not reach the forecasting service."
+        );
+      })
+      .finally(() => {
+        if (!active) return;
+        setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [fetchDashboard]);
+
+  const handleRefresh = async () => {
+    setLoading(true);
+    setError("");
+
     try {
-      setLoading(true);
-      setError("");
-
-      await getHealth();
+      const result = await fetchDashboard();
       setApiOnline(true);
-
-      const data = await getForecast();
-
-      setForecast(data.forecast || []);
-      setWeather(data.weather || []);
-      setLastUpdated(new Date().toLocaleTimeString());
+      setForecast(result.forecast);
+      setWeather(result.weather);
+      setLastUpdated(result.updatedAt);
     } catch (err) {
       setApiOnline(false);
       setError(
         err.response?.data?.detail ||
           err.message ||
-          "Unable to connect to forecasting API."
+          "Could not reach the forecasting service."
       );
     } finally {
       setLoading(false);
     }
   };
 
-  // Download forecast records as CSV
-  const downloadCSV = () => {
-    if (!forecast.length) return;
-
-    const headers = ["Timestamp", "Predicted Demand"];
-
-    const rows = forecast.map((item) => [
-      item.timestamp,
-      item.predicted_demand,
-    ]);
-
-    const csvContent = [
-      headers.join(","),
-      ...rows.map((row) =>
-        row
-          .map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`)
-          .join(",")
-      ),
-    ].join("\n");
-
-    const blob = new Blob(["\uFEFF" + csvContent], {
-      type: "text/csv;charset=utf-8;",
-    });
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = "Intelligent_Power_Demand_Forecasting_System.csv";
-
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    URL.revokeObjectURL(url);
-  };
-
-  useEffect(() => {
-    loadDashboard();
-  }, []);
-
-  const values = forecast.map((item) =>
-    Number(item.predicted_demand)
+  const rows = useMemo(
+    () => buildForecastRows(forecast, weather),
+    [forecast, weather]
   );
 
-  const average = values.length
-    ? values.reduce((sum, value) => sum + value, 0) / values.length
-    : 0;
+  const summary = useMemo(() => computeSummary(rows), [rows]);
 
-  const minimum = values.length ? Math.min(...values) : 0;
-  const maximum = values.length ? Math.max(...values) : 0;
+  const firstRow = rows[0];
+  const lastRow = rows[rows.length - 1];
+  const currentWeather = weather[0] || null;
 
-  const formatNumber = (value) =>
-    Number(value).toLocaleString("en-IN", {
-      maximumFractionDigits: 0,
-    });
+  const windowLabel =
+    firstRow && lastRow
+      ? `${firstRow.dateLabel}, ${firstRow.timeLabel} – ${lastRow.dateLabel}, ${lastRow.timeLabel}`
+      : "Dhanbad, Jharkhand";
 
-  // Format weather values to avoid long decimal numbers
-  const formatWeather = (value) => {
-    if (value === undefined || value === null || value === "") {
-      return "—";
-    }
+  const handleExport = () => exportRowsToCSV(rows);
 
-    const number = Number(value);
-
-    return Number.isFinite(number) ? number.toFixed(1) : "—";
-  };
-
-  const chartData = forecast.map((item) => ({
-    time: new Date(item.timestamp).toLocaleTimeString("en-IN", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }),
-    demand: Number(item.predicted_demand),
-  }));
-
-  const latestWeather = weather[0];
+  const digestSentence =
+    summary.count > 0 && summary.maxRow && summary.minRow
+      ? `Demand is projected between ${formatDemand(
+          summary.minRow.demand
+        )} and ${formatDemand(summary.maxRow.demand)}, peaking around ${
+          summary.maxRow.timeLabel
+        } and dipping near ${summary.minRow.timeLabel}.${
+          summary.avgTemp !== null
+            ? ` Temperatures average ${formatDecimal(
+                summary.avgTemp
+              )}°C across the window`
+            : ""
+        }${
+          summary.avgHumidity !== null
+            ? ` with about ${formatDecimal(summary.avgHumidity, 0)}% humidity.`
+            : summary.avgTemp !== null
+            ? "."
+            : ""
+        }`
+      : "Waiting for forecast data to summarize the next 24 hours.";
 
   return (
-    <div className="dashboard">
+    <div className="shell">
       <header className="topbar">
-        <div className="brand">
-          <div className="brand-icon">
-            <Zap size={23} />
+        <div className="topbar-inner">
+          <div className="brand">
+            <BrandMark />
+            <div className="brand-copy">
+              <span className="brand-title">Dhanbad Grid</span>
+              <span className="brand-sub">Power demand forecast</span>
+            </div>
           </div>
 
-          <div>
-            <h2>Intelligent Power Demand</h2>
-            <p>FORECASTING SYSTEM</p>
-          </div>
-        </div>
+          <div className="topbar-controls">
+            <span
+              className={apiOnline ? "conn-pill online" : "conn-pill offline"}
+            >
+              <span className="conn-dot" aria-hidden="true" />
+              {loading && !lastUpdated
+                ? "Checking API"
+                : apiOnline
+                ? "API connected"
+                : "Offline"}
+            </span>
 
-        <div className="topbar-right">
-          <span className={apiOnline ? "status online" : "status offline"}>
-            {apiOnline ? (
-              <CheckCircle2 size={15} />
-            ) : (
-              <AlertCircle size={15} />
+            {lastUpdated && (
+              <span className="updated-label mono">
+                {formatUpdatedTime(lastUpdated)}
+              </span>
             )}
 
-            {apiOnline ? "API Connected" : "API Offline"}
-          </span>
-
-          <button
-            className="refresh-btn"
-            onClick={loadDashboard}
-            disabled={loading}
-          >
-            <RefreshCw size={16} />
-            Refresh
-          </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={handleRefresh}
+              disabled={loading}
+            >
+              <RefreshCw
+                size={14}
+                className={loading ? "spin" : ""}
+                aria-hidden="true"
+              />
+              Refresh
+            </button>
+          </div>
         </div>
       </header>
 
-      <main className="main-content">
-        <section className="page-heading">
-          <div>
-            <p className="eyebrow">POWER ANALYTICS / OVERVIEW</p>
-
-            <h1>Power Demand Forecast</h1>
-
-            <p className="subtitle">
-              Intelligent electricity demand prediction for Dhanbad,
-              Jharkhand.
+      <main className="page">
+        <section className="masthead">
+          <div className="masthead-copy">
+            <h1>Next 24 hours</h1>
+            <p className="masthead-sub">
+              15-minute electricity demand outlook for Dhanbad, Jharkhand,
+              paired with live Open-Meteo weather readings.
             </p>
           </div>
 
-          <div className="location-tag">📍 Dhanbad, India</div>
+          <div className="masthead-actions">
+            <div className="window-pill mono">{windowLabel}</div>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleExport}
+              disabled={!rows.length}
+            >
+              <Download size={14} aria-hidden="true" />
+              Download CSV
+            </button>
+          </div>
         </section>
 
         {error && (
-          <div className="error-message">
-            <AlertCircle size={18} />
-            {error}
+          <div className="notice-error" role="alert">
+            <AlertCircle size={17} aria-hidden="true" />
+            <div className="notice-error-text">
+              <strong>Unable to load forecast.</strong> {error}
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={handleRefresh}
+            >
+              Try again
+            </button>
           </div>
         )}
 
-        {loading ? (
-          <div className="loading">Loading forecast data...</div>
-        ) : (
+        {loading && !rows.length ? (
+          <DashboardSkeleton />
+        ) : rows.length > 0 ? (
           <>
-            {/* Dashboard Metrics */}
-            <section className="metrics-grid">
-              <MetricCard
-                title="Average Predicted Demand"
-                value={formatNumber(average)}
-                icon={<Activity />}
-                description="Across 96 forecast intervals"
-              />
+            <section
+              className="summary-strip"
+              aria-label="Forecast summary metrics"
+            >
+              <div className="summary-cell">
+                <span className="summary-label">Average load</span>
+                <span className="summary-value mono">
+                  {formatDemand(summary.average)}
+                </span>
+                <span className="summary-note">
+                  Across {summary.count} intervals
+                </span>
+              </div>
 
-              <MetricCard
-                title="Peak Predicted Demand"
-                value={formatNumber(maximum)}
-                icon={<TrendingUp />}
-                description="Maximum forecast value"
-              />
+              <div className="summary-cell">
+                <span className="summary-label">Peak load</span>
+                <span className="summary-value mono accent-copper">
+                  {formatDemand(summary.maxRow?.demand ?? 0)}
+                </span>
+                <span className="summary-note">
+                  {summary.maxRow
+                    ? `Around ${summary.maxRow.timeLabel} · ${summary.maxRow.dateLabel}`
+                    : "No peak yet"}
+                </span>
+              </div>
 
-              <MetricCard
-                title="Minimum Predicted Demand"
-                value={formatNumber(minimum)}
-                icon={<Zap />}
-                description="Minimum forecast value"
-              />
+              <div className="summary-cell">
+                <span className="summary-label">Lowest load</span>
+                <span className="summary-value mono">
+                  {formatDemand(summary.minRow?.demand ?? 0)}
+                </span>
+                <span className="summary-note">
+                  {summary.minRow
+                    ? `Around ${summary.minRow.timeLabel} · ${summary.minRow.dateLabel}`
+                    : "No low yet"}
+                </span>
+              </div>
 
-              <MetricCard
-                title="Weather Temperature"
-                value={
-                  latestWeather
-                    ? `${formatWeather(latestWeather.Temperature)}°C`
-                    : "—"
-                }
-                icon={<CloudSun />}
-                description={
-                  latestWeather
-                    ? `Humidity ${formatWeather(latestWeather.Humidity)}%`
-                    : "Weather unavailable"
-                }
-              />
+              <div className="summary-cell">
+                <span className="summary-label">Current weather</span>
+                <span className="summary-value mono">
+                  {currentWeather
+                    ? `${formatDecimal(currentWeather.Temperature)}°C`
+                    : "—"}
+                </span>
+                <span className="summary-note">
+                  {currentWeather
+                    ? `Humidity ${formatDecimal(
+                        currentWeather.Humidity
+                      )}% · Wind ${formatDecimal(
+                        currentWeather.WindSpeed
+                      )} km/h`
+                    : "Weather unavailable"}
+                </span>
+              </div>
             </section>
 
-            {/* Forecast Chart */}
-            <section className="chart-card">
-              <div className="section-heading">
-                <div>
-                  <h2>24-Hour Demand Forecast</h2>
+            <div className="content-grid">
+              <ForecastChart rows={rows} summary={summary} />
+
+              <aside className="side-stack">
+                <section className="panel side-panel">
+                  <h2>At a glance</h2>
+                  <p className="digest-copy">{digestSentence}</p>
+                </section>
+
+                <section className="panel side-panel">
+                  <h2>Conditions &amp; model</h2>
+                  <dl className="meta-list">
+                    <div>
+                      <dt>Location</dt>
+                      <dd>Dhanbad, Jharkhand</dd>
+                    </div>
+                    <div>
+                      <dt>Model</dt>
+                      <dd>Random Forest (recursive)</dd>
+                    </div>
+                    <div>
+                      <dt>Resolution</dt>
+                      <dd className="mono">96 × 15 min</dd>
+                    </div>
+                    <div>
+                      <dt>Weather source</dt>
+                      <dd>Open-Meteo</dd>
+                    </div>
+                    <div>
+                      <dt>Temperature</dt>
+                      <dd className="mono">
+                        {currentWeather
+                          ? `${formatDecimal(currentWeather.Temperature)}°C`
+                          : "—"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Humidity</dt>
+                      <dd className="mono">
+                        {currentWeather
+                          ? `${formatDecimal(currentWeather.Humidity)}%`
+                          : "—"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Wind speed</dt>
+                      <dd className="mono">
+                        {currentWeather
+                          ? `${formatDecimal(currentWeather.WindSpeed)} km/h`
+                          : "—"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Holiday flag</dt>
+                      <dd>
+                        {summary.hasHoliday
+                          ? "Includes holiday"
+                          : "Standard day"}
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
+
+                <div className="disclaimer-note">
+                  <Info size={15} aria-hidden="true" />
                   <p>
-                    Predicted electricity demand at 15-minute intervals
+                    <strong>Experimental output.</strong> Historical demand data
+                    in this project is from 2017 and demand units aren’t
+                    specified in the source file, so treat these numbers as a
+                    prototype rather than live utility dispatch figures.
                   </p>
                 </div>
+              </aside>
+            </div>
 
-                <div
-                  style={{
-                    display: "flex",
-                    gap: "12px",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <span className="interval-badge">
-                    96 intervals · 15 min
-                  </span>
-
-                  <button
-                    className="download-btn"
-                    onClick={downloadCSV}
-                    disabled={!forecast.length}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      padding: "11px 16px",
-                      border: "1px solid #38bdf8",
-                      borderRadius: "8px",
-                      background: forecast.length ? "#164e63" : "#263246",
-                      color: "#ffffff",
-                      cursor: forecast.length ? "pointer" : "not-allowed",
-                      fontSize: "14px",
-                      fontWeight: 600,
-                    }}
-                  >
-                    <Download size={16} />
-                    Download CSV
-                  </button>
-                </div>
-              </div>
-
-              <div className="chart-container">
-                {forecast.length > 0 ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={chartData}>
-                      <CartesianGrid
-                        strokeDasharray="3 3"
-                        stroke="#263246"
-                      />
-
-                      <XAxis
-                        dataKey="time"
-                        stroke="#8793a8"
-                        minTickGap={45}
-                      />
-
-                      <YAxis
-                        stroke="#8793a8"
-                        tickFormatter={(value) =>
-                          `${Math.round(value / 1000)}k`
-                        }
-                      />
-
-                      <Tooltip
-                        contentStyle={{
-                          background: "#172235",
-                          border: "1px solid #34435b",
-                          borderRadius: "10px",
-                          color: "#fff",
-                        }}
-                      />
-
-                      <Line
-                        type="monotone"
-                        dataKey="demand"
-                        name="Predicted Demand"
-                        stroke="#38bdf8"
-                        strokeWidth={2.5}
-                        dot={false}
-                        activeDot={{ r: 5 }}
-                      />
-                    </LineChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <p>No forecast data available.</p>
-                )}
-              </div>
-            </section>
-
-            {/* Forecast Records Table */}
-            <section className="table-card">
-              <div className="section-heading">
-                <div>
-                  <h2>Forecast Data Records</h2>
-                  <p>
-                    Detailed 15-minute electricity demand predictions
-                  </p>
-                </div>
-              </div>
-
-              <div className="table-wrapper">
-                <table className="forecast-table">
-                  <thead>
-                    <tr>
-                      <th>Sr. No.</th>
-                      <th>Timestamp</th>
-                      <th>Predicted Demand</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {forecast.map((item, index) => (
-                      <tr key={item.timestamp}>
-                        <td>{index + 1}</td>
-
-                        <td>
-                          {new Date(item.timestamp).toLocaleString("en-IN")}
-                        </td>
-
-                        <td className="demand-value">
-                          {formatNumber(item.predicted_demand)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <p className="table-footer">
-                Total records: {forecast.length} · 15-minute intervals
-              </p>
-            </section>
-
-            {/* Weather and Forecast Information */}
-            <section className="info-grid">
-              <div className="info-card">
-                <h3>
-                  <CloudSun size={19} />
-                  Weather Information
-                </h3>
-
-                <p>Provider: Open-Meteo</p>
-
-                <p>
-                  Temperature: {formatWeather(latestWeather?.Temperature)} °C
-                </p>
-
-                <p>
-                  Humidity: {formatWeather(latestWeather?.Humidity)} %
-                </p>
-
-                <p>
-                  Wind Speed: {formatWeather(latestWeather?.WindSpeed)}
-                </p>
-              </div>
-
-              <div className="info-card">
-                <h3>
-                  <Activity size={19} />
-                  Forecast Information
-                </h3>
-
-                <p>Location: Dhanbad, Jharkhand</p>
-                <p>Forecast intervals: {forecast.length}</p>
-                <p>Interval: 15 minutes</p>
-                <p>Last updated: {lastUpdated || "—"}</p>
-              </div>
-            </section>
-
-            <p className="disclaimer">
-              Experimental forecast: historical demand data is from 2017.
-              Predictions are not validated as current Dhanbad electricity
-              demand. Demand units are unspecified in the source dataset.
-            </p>
+            <IntervalTable
+              rows={rows}
+              summary={summary}
+              onExport={handleExport}
+            />
           </>
+        ) : (
+          !error && (
+            <section className="panel empty-panel">
+              <p>No forecast intervals were returned by the API.</p>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={handleRefresh}
+              >
+                Reload forecast
+              </button>
+            </section>
+          )
         )}
       </main>
-    </div>
-  );
-}
 
-function MetricCard({ title, value, icon, description }) {
-  return (
-    <div className="metric-card">
-      <div className="metric-top">
-        <span>{title}</span>
-        <div className="metric-icon">{icon}</div>
-      </div>
-
-      <h2>{value}</h2>
-      <p>{description}</p>
+      <footer className="footer">
+        <div className="footer-inner">
+          <span>Built by Bittu Kumar · Dhanbad, Jharkhand</span>
+          <div className="footer-links">
+            <a
+              href="https://github.com/Bittu-Kumar089/Intelligent-Power-Forecasting"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Source on GitHub
+            </a>
+            <span className="dot-sep" aria-hidden="true">
+              ·
+            </span>
+            <span>FastAPI &amp; Open-Meteo</span>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
