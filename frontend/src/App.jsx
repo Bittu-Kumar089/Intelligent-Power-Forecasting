@@ -248,8 +248,8 @@ function App() {
           <div className="masthead-copy">
             <h1>Next 24 hours in Dhanbad</h1>
             <p className="masthead-sub">
-              A 15-minute electricity demand outlook built with historical load
-              patterns, Jharkhand holiday dates, and live Open-Meteo weather.
+              15-minute electricity demand forecast for Dhanbad using historical
+              load data, Jharkhand holidays, and Open-Meteo weather.
             </p>
           </div>
 
@@ -434,17 +434,14 @@ function App() {
 
       <footer className="footer">
         <div className="footer-inner">
-          <span>
-            Built by Bittu Kumar in Dhanbad, Jharkhand — an experimental ML
-            forecasting project.
-          </span>
+          <span>© 2026 Bittu Kumar</span>
           <div className="footer-links">
             <a
               href="https://github.com/Bittu-Kumar089/Intelligent-Power-Forecasting"
               target="_blank"
               rel="noreferrer"
             >
-              Source on GitHub
+              GitHub
             </a>
             <span className="dot-sep" aria-hidden="true">
               ·
